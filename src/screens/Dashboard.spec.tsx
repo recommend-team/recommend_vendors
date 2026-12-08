@@ -70,3 +70,26 @@ describe('Dashboard — the pause card', () => {
     ).toHaveAttribute('href', '/settings');
   });
 });
+
+describe('Dashboard — the location banner', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks for the exact location until it is set', () => {
+    setup({ isOpen: true, locationMissing: true });
+
+    expect(
+      screen.getByText('Set your exact location so riders can find you.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /set your exact location/i }),
+    ).toHaveAttribute('href', '/store');
+  });
+
+  it('goes away once the business is on the map', () => {
+    setup({ isOpen: true, locationMissing: false });
+
+    expect(
+      screen.queryByText('Set your exact location so riders can find you.'),
+    ).not.toBeInTheDocument();
+  });
+});

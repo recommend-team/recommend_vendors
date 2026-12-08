@@ -19,7 +19,13 @@ export function fetchVendorProfile(): Promise<VendorProfile> {
 
 export interface ProfileChanges {
   businessName?: string;
+  /**
+   * A typed address. Clears the map pin unless it is the same address, so a vendor who
+   * moves cannot leave riders going to the old one.
+   */
   businessAddress?: string;
+  /** The address picked from Google: sets the address and the pin together. */
+  businessPlace?: { token: string };
   businessDescription?: string;
   businessCategory?: string;
   /**

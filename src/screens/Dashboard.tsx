@@ -13,6 +13,7 @@ import { useProducts } from '../hooks/useProducts';
 import type { Earnings, VendorOrder, VendorProfile } from '../lib/contract';
 import { closesPhrase, opensPhrase, sentence, shopState } from '../lib/opening';
 import type { ReactNode } from 'react';
+import { LocationBanner } from '../components/LocationBanner';
 
 /**
  * The hub: what the business earned, and what has been happening.
@@ -74,6 +75,8 @@ export function Dashboard() {
       </header>
 
       <div className="space-y-3 px-4">
+        <LocationBanner profile={profile} />
+
         {/* The pause. One tap, near the top, because closing early is a decision made
             in a hurry and buried settings are how a vendor takes orders they cannot fill.
             Open is the switch *and* the opening hours, so what it says comes from both. */}

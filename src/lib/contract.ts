@@ -114,9 +114,81 @@ export interface VendorOrder {
   checkout: {
     id: string;
     reference: string;
-    /** Who is coming to collect a delivery, once admin has assigned them. */
-    rider: { name: string; phone: string | null } | null;
+    /**
+     * Who carries the delivery: one of Recommend's riders, or Gokada's. Null until it
+     * is decided. Absent on older servers.
+     */
+    carrier?: DeliveryCarrier | null;
+    /** Where Gokada has got to with it. Null unless Gokada carries it. */
+    carrierState?: CarrierState | null;
+    /** Who is coming to collect a delivery, once there is someone. */
+    rider: OrderRider | null;
+    /**
+     * Gokada's pickup code, for the vendor to give Gokada's rider at hand-over. Only
+     * while the order waits for them. Never the buyer's code.
+     */
+    pickupCode?: string | null;
   } | null;
+  /**
+   * Ready, and waiting for the vendor to hand it to the rider: the "Handed to rider"
+   * moment. Absent on older servers.
+   */
+  awaitingHandover?: boolean;
+  /** When this vendor handed it over. Absent on older servers. */
+  handedOverAt?: string | null;
+}
+
+export type DeliveryCarrier = 'OWN' | 'GOKADA';
+
+/** Gokada's side of a delivery, as the backend names it. */
+export type CarrierState =
+  | 'BOOKING'
+  | 'BOOKING_UNKNOWN'
+  | 'BOOKED'
+  | 'ASSIGNED'
+  | 'AT_PICKUP'
+  | 'PICKED_UP'
+  | 'AT_DROPOFF'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'NO_RIDER'
+  | 'FAILED';
+
+export interface OrderRider {
+  name: string;
+  phone: string | null;
+  /** Gokada's rider, or one of Recommend's. Absent on older servers. */
+  carrier?: DeliveryCarrier;
+  /** Gokada sends a photo of its rider. */
+  photoUrl?: string | null;
+}
+
+/** What `PATCH /sellers/orders/:id/handed-over` answers. */
+export interface HandOverResult {
+  handedOverAt: string;
+  /** True once every vendor on the order has handed over and it is on its way. */
+  dispatched: boolean;
+}
+
+/** An address picked from Google (`GET /places/suggest`). */
+export interface PlaceSuggestion {
+  placeId: string;
+  text: string;
+  main: string;
+  secondary: string;
+}
+
+/** The pick (`GET /places/resolve`), and the signed token the profile accepts for it. */
+export interface PickedPlace {
+  place: {
+    placeId: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    areaId: string | null;
+    areaName: string | null;
+  };
+  token: string;
 }
 
 /** One dish as bought — "2 × Rice and beans (2 portions, Protein: Beef, with Beef ×2)". */
@@ -285,6 +357,17 @@ export interface VendorProfile {
 
   businessName: string | null;
   businessAddress: string | null;
+  /**
+   * Where the business is on the map, picked from Google — what riders are sent to.
+   * Null until picked. Absent on older servers.
+   */
+  businessLocation?: {
+    placeId: string | null;
+    latitude: number;
+    longitude: number;
+  } | null;
+  /** True until the vendor picks their address from Google. Absent on older servers. */
+  locationMissing?: boolean;
   businessDescription: string | null;
   businessCategory: string | null;
   /**
