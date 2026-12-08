@@ -9,9 +9,14 @@ import { ScreenHeader } from '../components/layout/ScreenHeader';
 import { useUpdateProfile, useVendorProfile } from '../hooks/useProfile';
 import { ApiError } from '../lib/api';
 import { requiredProblem, toE164 } from '../lib/validate';
-import { AddressPicker } from '../components/settings/AddressPicker';
+import { BusinessLocation } from '../components/settings/BusinessLocation';
 import type { ProfileChanges } from '../lib/services/profile.service';
-import type { PickedPlace } from '../lib/contract';
+import {
+  emptyLocation,
+  locationFields,
+  locationProblems,
+  type LocationDraft,
+} from '../lib/business-location';
 
 /**
  * How the business looks to a buyer.
@@ -28,7 +33,6 @@ export function StoreDetails() {
   const [form, setForm] = useState({
     businessName: '',
     businessCategory: '',
-    businessAddress: '',
     businessDescription: '',
     whatsappNumber: '',
   });
@@ -36,25 +40,36 @@ export function StoreDetails() {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  /** The address picked from Google, not yet saved. */
-  const [picked, setPicked] = useState<PickedPlace | null>(null);
-  /** Searching for a new address while one is already on the map. */
-  const [changingAddress, setChangingAddress] = useState(false);
-  /** Google couldn't be reached: the address is typed, as it used to be. */
-  const [typing, setTyping] = useState(false);
-  const fallBackToTyping = useCallback(() => setTyping(true), []);
+  /** Where riders collect from, as being edited. */
+  const [location, setLocation] = useState<LocationDraft>(emptyLocation());
   const pinned = !!profile?.businessLocation;
+  const editLocation = useCallback((patch: Partial<LocationDraft>) => {
+    setLocation((current) => ({ ...current, ...patch }));
+    setErrors((current) => ({
+      ...current,
+      ...(patch.choice !== undefined || patch.typing ? { location: null } : {}),
+      ...(patch.address !== undefined ? { address: null } : {}),
+      ...(patch.shopNumber !== undefined ? { shopNumber: null } : {}),
+    }));
+    setSaved(false);
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
     setForm({
       businessName: profile.businessName ?? '',
       businessCategory: profile.businessCategory ?? '',
-      businessAddress: profile.businessAddress ?? '',
       businessDescription: profile.businessDescription ?? '',
       whatsappNumber: profile.whatsappNumber ?? '',
     });
     setLogo(profile.businessLogoUrl);
+    setLocation(
+      emptyLocation({
+        address: profile.businessAddress ?? '',
+        shopNumber: profile.businessShopNumber ?? '',
+        directions: profile.businessDirections ?? '',
+      }),
+    );
   }, [profile]);
 
   const set = (key: keyof typeof form) => (value: string) => {
@@ -69,13 +84,12 @@ export function StoreDetails() {
 
     const problems = {
       businessName: requiredProblem(form.businessName, 'Business name'),
-      businessAddress: picked
-        ? null
-        : typing
-          ? requiredProblem(form.businessAddress, 'Address', 5)
-          : changingAddress || !form.businessAddress.trim()
-            ? 'Find your address and pick it from the list'
-            : null,
+      // Nobody is locked out: a vendor with an address but no pin can still save the
+      // rest — the banner keeps asking. One with no address at all must set it.
+      ...locationProblems(location, {
+        pinRequired: !pinned && !profile?.businessAddress?.trim(),
+        shopNumberRequired: !!location.choice || !!profile?.businessShopNumber,
+      }),
       businessCategory:
         form.businessCategory !== (profile?.businessCategory ?? '') &&
         form.businessCategory.trim().length < 2
@@ -93,15 +107,30 @@ export function StoreDetails() {
 
     // Only what actually changed — see the note above.
     const changes: ProfileChanges = {};
-    // A pick sets the address and the pin together; sending the text as well would
-    // read as a typed change and clear the pin it just set.
-    if (picked) changes.businessPlace = { token: picked.token };
+    // The pin (and, for a GPS pin, the words) only when set here; shop number and
+    // directions only when they changed.
+    const where = locationFields(location);
+    if (where.businessPlace) changes.businessPlace = where.businessPlace;
+    if (where.businessPin) changes.businessPin = where.businessPin;
+    if (
+      where.businessAddress !== undefined &&
+      (where.businessPin ||
+        where.businessAddress !== (profile?.businessAddress ?? ''))
+    )
+      changes.businessAddress = where.businessAddress;
+    if (
+      where.businessShopNumber !== (profile?.businessShopNumber ?? '') &&
+      where.businessShopNumber
+    )
+      changes.businessShopNumber = where.businessShopNumber;
+    if (
+      (where.businessDirections ?? '') !== (profile?.businessDirections ?? '')
+    )
+      changes.businessDirections = where.businessDirections ?? null;
     if (form.businessName !== (profile?.businessName ?? ''))
       changes.businessName = form.businessName.trim();
     if (form.businessCategory !== (profile?.businessCategory ?? ''))
       changes.businessCategory = form.businessCategory.trim();
-    if (!picked && form.businessAddress !== (profile?.businessAddress ?? ''))
-      changes.businessAddress = form.businessAddress.trim();
     if (form.businessDescription !== (profile?.businessDescription ?? ''))
       changes.businessDescription = form.businessDescription.trim();
     if (form.whatsappNumber !== (profile?.whatsappNumber ?? '')) {
@@ -118,9 +147,7 @@ export function StoreDetails() {
 
     try {
       await update.mutateAsync(changes);
-      // Saved: the profile now carries the pin, and shows it as on the map.
-      setPicked(null);
-      setChangingAddress(false);
+      // Saved: the profile now carries the pin, and the form is reset from it.
       setSaved(true);
     } catch (cause) {
       setFailure(
@@ -164,79 +191,24 @@ export function StoreDetails() {
           </p>
         )}
 
-        {typing ? (
-          <div>
-            <Field
-              label="Address"
-              value={form.businessAddress}
-              onChange={(event) => set('businessAddress')(event.target.value)}
-              error={errors.businessAddress}
-              maxLength={255}
-            />
-            <p className="mt-1.5 text-[12px] leading-snug text-ink-soft">
-              We couldn&apos;t reach the map just now. A typed address
-              won&apos;t show riders where you are — come back and pick it when
-              you can.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <p className="mb-1.5 text-[13px] font-bold text-ink-soft">
-              Address
-            </p>
-            {picked || (pinned && !changingAddress) ? (
-              <div className="flex items-start gap-3 rounded-xl border border-hairline bg-surface px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[14px] text-ink">
-                    {picked?.place.address ?? form.businessAddress}
-                  </p>
-                  <p className="mt-0.5 text-[12px] font-bold text-brand">
-                    {picked ? 'Picked — save to keep it' : 'On the map ✓'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPicked(null);
-                    setChangingAddress(true);
-                    setSaved(false);
-                  }}
-                  className="shrink-0 text-[13px] font-bold text-accent"
-                >
-                  Change
-                </button>
-              </div>
-            ) : (
-              <>
-                {!pinned && profile?.businessAddress && (
-                  <p className="mb-1.5 text-[12px] leading-snug text-ink-soft">
-                    Now: {profile.businessAddress}. Find it below so riders can
-                    be sent to your exact spot.
-                  </p>
-                )}
-                <AddressPicker
-                  onPick={(place) => {
-                    setPicked(place);
-                    setChangingAddress(false);
-                    setErrors((current) => ({
-                      ...current,
-                      businessAddress: null,
-                    }));
-                    setSaved(false);
-                  }}
-                  onUnavailable={fallBackToTyping}
-                  onCancel={
-                    pinned ? () => setChangingAddress(false) : undefined
-                  }
-                />
-              </>
-            )}
-            {errors.businessAddress && (
-              <p role="alert" className="mt-1.5 text-[12px] text-accent">
-                {errors.businessAddress}
-              </p>
-            )}
-          </div>
+        <BusinessLocation
+          draft={location}
+          onChange={editLocation}
+          saved={
+            profile?.businessLocation
+              ? {
+                  address: profile.businessAddress ?? '',
+                  source: profile.businessLocation.source ?? null,
+                }
+              : null
+          }
+          errors={errors}
+        />
+        {!pinned && profile?.businessAddress && !location.choice && (
+          <p className="-mt-2 text-[12px] leading-snug text-ink-soft">
+            Now: {profile.businessAddress}. Set your exact spot above so riders
+            can find you.
+          </p>
         )}
 
         <Field

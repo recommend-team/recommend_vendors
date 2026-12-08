@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { InstallPrompt } from '../components/AlertsPrompt';
@@ -6,6 +6,13 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import { ChoiceCard } from '../components/ui/ChoiceCard';
 import { Field, PasswordField } from '../components/ui/Field';
 import { Stepper } from '../components/ui/Stepper';
+import { BusinessLocation } from '../components/settings/BusinessLocation';
+import {
+  emptyLocation,
+  locationFields,
+  locationProblems,
+  type LocationDraft,
+} from '../lib/business-location';
 import { ApiError } from '../lib/api';
 import { registerVendor } from '../lib/services/auth.service';
 import {
@@ -44,11 +51,22 @@ export function SignUp() {
     phoneNumber: '',
     businessName: '',
     businessCategory: '',
-    businessAddress: '',
     businessDescription: '',
     email: '',
     password: '',
   });
+
+  /** Where riders collect from — set now, so the first order can be collected. */
+  const [location, setLocation] = useState<LocationDraft>(emptyLocation());
+  const editLocation = useCallback((patch: Partial<LocationDraft>) => {
+    setLocation((current) => ({ ...current, ...patch }));
+    setErrors((current) => ({
+      ...current,
+      ...(patch.choice !== undefined || patch.typing ? { location: null } : {}),
+      ...(patch.address !== undefined ? { address: null } : {}),
+      ...(patch.shopNumber !== undefined ? { shopNumber: null } : {}),
+    }));
+  }, []);
 
   const set = (key: keyof typeof form) => (value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -77,12 +95,13 @@ export function SignUp() {
               : 'Pick what you sell, or tell us',
         };
       case 4:
+        // The pin is required; only if Google can't be reached is a typed address
+        // enough — and the phone's GPS still works then.
         return {
-          businessAddress: requiredProblem(
-            form.businessAddress,
-            'Business address',
-            5,
-          ),
+          ...locationProblems(location, {
+            pinRequired: true,
+            shopNumberRequired: true,
+          }),
         };
       case 5:
         return {
@@ -121,9 +140,9 @@ export function SignUp() {
         phoneNumber: toE164(form.phoneNumber)!,
         vendorType: form.vendorType as VendorType,
         businessName: form.businessName.trim(),
-        businessAddress: form.businessAddress.trim(),
         businessCategory: form.businessCategory.trim(),
         businessDescription: form.businessDescription.trim() || undefined,
+        ...signUpLocation(location),
       });
 
       // No session yet: the backend refuses login until the email is verified, so
@@ -257,12 +276,10 @@ export function SignUp() {
             title="Where you are"
             subtitle="Where you cook, store or sell from."
           >
-            <Field
-              label="Business address"
-              placeholder="12 Allen Avenue, Ikeja"
-              value={form.businessAddress}
-              onChange={(e) => set('businessAddress')(e.target.value)}
-              error={errors.businessAddress}
+            <BusinessLocation
+              draft={location}
+              onChange={editLocation}
+              errors={errors}
             />
 
             <div>
@@ -346,6 +363,25 @@ export function SignUp() {
       </form>
     </div>
   );
+}
+
+/**
+ * The location fields as sign-up sends them. The API still wants the address in words:
+ * a searched place's own address, or what they wrote for a GPS pin.
+ */
+function signUpLocation(draft: LocationDraft) {
+  const fields = locationFields(draft);
+  const businessAddress =
+    draft.choice?.kind === 'SEARCH'
+      ? draft.choice.picked.place.address
+      : (fields.businessAddress ?? '');
+  return {
+    businessAddress,
+    ...(fields.businessPlace ? { businessPlace: fields.businessPlace } : {}),
+    ...(fields.businessPin ? { businessPin: fields.businessPin } : {}),
+    businessShopNumber: fields.businessShopNumber || undefined,
+    businessDirections: fields.businessDirections || undefined,
+  };
 }
 
 function Step({

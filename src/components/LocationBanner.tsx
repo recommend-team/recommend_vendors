@@ -33,7 +33,7 @@ export function LocationBanner({
           Set your exact location so riders can find you.
         </span>
         <span className="mt-0.5 block text-[12px] text-ink-soft">
-          Pick your address from the map in Store details.
+          At your shop? Tap “Use my current location” in Store details.
         </span>
       </span>
       <span className="shrink-0 text-[13px] font-bold text-accent">Set it</span>
