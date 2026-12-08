@@ -26,6 +26,16 @@ export interface ProfileChanges {
   businessAddress?: string;
   /** The address picked from Google: sets the address and the pin together. */
   businessPlace?: { token: string };
+  /**
+   * The phone's GPS at the shop, for a place Google does not list. The backend refuses
+   * one less sure than 100 m, or outside the countries we deliver in. Send the address
+   * in words with it.
+   */
+  businessPin?: { latitude: number; longitude: number; accuracy: number };
+  /** "Shop 12, first floor". */
+  businessShopNumber?: string;
+  /** Null clears them. */
+  businessDirections?: string | null;
   businessDescription?: string;
   businessCategory?: string;
   /**

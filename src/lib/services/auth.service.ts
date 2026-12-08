@@ -49,6 +49,11 @@ export interface VendorRegistration {
   businessAddress: string;
   businessCategory: string;
   businessDescription?: string;
+  /** Where riders collect from: picked from Google, or the phone's GPS — one of the two. */
+  businessPlace?: { token: string };
+  businessPin?: { latitude: number; longitude: number; accuracy: number };
+  businessShopNumber?: string;
+  businessDirections?: string;
 }
 
 export function registerVendor(input: VendorRegistration): Promise<unknown> {

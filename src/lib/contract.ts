@@ -365,7 +365,13 @@ export interface VendorProfile {
     placeId: string | null;
     latitude: number;
     longitude: number;
+    /** SEARCH (picked from Google) or GPS (the phone, at the shop). Absent on older servers. */
+    source?: 'SEARCH' | 'GPS' | null;
   } | null;
+  /** "Shop 12, first floor" — told to the rider with the address. Absent on older servers. */
+  businessShopNumber?: string | null;
+  /** The vendor's own directions for the rider. Absent on older servers. */
+  businessDirections?: string | null;
   /** True until the vendor picks their address from Google. Absent on older servers. */
   locationMissing?: boolean;
   businessDescription: string | null;
