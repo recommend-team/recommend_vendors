@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { CodeInput } from './CodeInput';
 import {
   checkCollectionCode,
   type CollectionCheck as CheckResult,
@@ -14,15 +14,9 @@ import { ApiError } from '../../lib/api';
  * answers: nothing is marked collected, and the vendor's pay is untouched.
  */
 export function CollectionCheck({ orderId }: { orderId: string }) {
-  const [code, setCode] = useState('');
   const check = useMutation<CheckResult, Error, string>({
     mutationFn: (value) => checkCollectionCode(orderId, value),
   });
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (code.trim()) check.mutate(code.trim());
-  };
 
   const result = check.data;
 
@@ -36,28 +30,14 @@ export function CollectionCheck({ orderId }: { orderId: string }) {
         the order over.
       </p>
 
-      <form onSubmit={submit} className="mt-3 flex gap-2">
-        <input
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value.toUpperCase());
-            check.reset();
-          }}
-          placeholder="ABCDEF"
-          aria-label="Collection code"
-          autoCapitalize="characters"
-          autoComplete="off"
-          maxLength={12}
-          className="min-h-12 min-w-0 flex-1 rounded-xl border border-hairline bg-canvas px-3 font-mono text-[18px] font-bold tracking-[0.25em] text-ink outline-none focus:border-brand"
-        />
-        <button
-          type="submit"
-          disabled={!code.trim() || check.isPending}
-          className="min-h-12 shrink-0 rounded-xl bg-brand px-4 text-[14px] font-bold text-white transition active:scale-[0.98] disabled:opacity-50"
-        >
-          {check.isPending ? 'Checking…' : 'Check'}
-        </button>
-      </form>
+      <CodeInput
+        label="Collection code"
+        submitLabel="Check"
+        busyLabel="Checking…"
+        busy={check.isPending}
+        onSubmit={(code) => check.mutate(code)}
+        onEdit={() => check.reset()}
+      />
 
       {result?.matches && (
         <p

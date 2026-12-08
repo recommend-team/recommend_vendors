@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listOrders, markOrderReady } from '../lib/services/orders.service';
-import type { OrderStatus, Paginated, VendorOrder } from '../lib/contract';
+import {
+  handOverOrder,
+  listOrders,
+  markOrderReady,
+} from '../lib/services/orders.service';
+import type {
+  HandOverResult,
+  OrderStatus,
+  Paginated,
+  VendorOrder,
+} from '../lib/contract';
 
 /**
  * Which orders are still the vendor's problem.
@@ -58,6 +67,21 @@ export function useMarkReady() {
 
   return useMutation({
     mutationFn: markOrderReady,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['vendor', 'orders'] });
+    },
+  });
+}
+
+/**
+ * "Handed to rider". Like ready, it can move the whole order — the last vendor to hand
+ * over sends it on its way — so the list is refetched, not patched.
+ */
+export function useHandOver(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<HandOverResult, Error, string | undefined>({
+    mutationFn: (code) => handOverOrder(orderId, code),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['vendor', 'orders'] });
     },

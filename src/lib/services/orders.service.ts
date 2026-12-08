@@ -1,5 +1,10 @@
 import { request } from '../api';
-import type { OrderStatus, Paginated, VendorOrder } from '../contract';
+import type {
+  HandOverResult,
+  OrderStatus,
+  Paginated,
+  VendorOrder,
+} from '../contract';
 
 /**
  * A vendor's own orders.
@@ -62,5 +67,23 @@ export function checkCollectionCode(
   return request<CollectionCheck>(
     `/sellers/orders/${encodeURIComponent(orderId)}/check-code`,
     { method: 'POST', body: JSON.stringify({ code }) },
+  );
+}
+
+/**
+ * "Handed to rider": the vendor's word that the rider has their part of a delivery.
+ *
+ * Gokada's rider needs no code — the vendor gives them Gokada's pickup code instead.
+ * One of Recommend's riders tells the vendor their collection code, which goes here; a
+ * wrong one is refused (`WRONG_COLLECTION_CODE`, with `attemptsLeft`) and nothing moves.
+ * Once every vendor on the order has handed over, it is on its way and the buyer is told.
+ */
+export function handOverOrder(
+  orderId: string,
+  code?: string,
+): Promise<HandOverResult> {
+  return request<HandOverResult>(
+    `/sellers/orders/${encodeURIComponent(orderId)}/handed-over`,
+    { method: 'PATCH', body: JSON.stringify(code ? { code } : {}) },
   );
 }
