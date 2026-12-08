@@ -3,6 +3,7 @@ import { StatusPill } from '../ui/StatusPill';
 import { formatNaira, formatOrderTime, orderLabel } from '../../lib/format';
 import type { VendorOrder } from '../../lib/contract';
 import { OrderLines } from './OrderLines';
+import { handOverStage } from '../../lib/handover';
 
 /**
  * One order, as the reference draws it: a coloured spine, the reference, the customer,
@@ -82,6 +83,17 @@ export function OrderCard({
           View details
         </Link>
 
+        {/* The hand-over itself is on the detail screen: Gokada's code to give, or our
+            rider's code to type. */}
+        {handOverStage(order).kind === 'coming' && order.awaitingHandover && (
+          <Link
+            to={`/orders/${order.id}`}
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-accent px-4 text-[14px] font-bold text-white transition active:scale-[0.99]"
+          >
+            Hand to rider
+          </Link>
+        )}
+
         {needsAction && (
           <button
             onClick={() => onMarkReady(order.id)}
@@ -97,24 +109,36 @@ export function OrderCard({
 }
 
 /**
- * What a ready order is waiting for. A pickup, for the customer. A delivery, for the
- * rider admin has assigned — named, a tap away — or, until there is one, for admin.
+ * What a ready order is waiting for. A pickup, for the customer. A delivery, for its
+ * rider — ours or Gokada's, named, a tap away — or, until there is one, for a rider to
+ * be found. Once handed over, says so.
  */
 function ReadyStrip({ order }: { order: VendorOrder }) {
-  const rider = order.checkout?.rider;
+  const stage = handOverStage(order);
   const strip =
     'mx-4 mt-3 flex items-center justify-between gap-2 rounded-xl bg-mint-soft px-3 py-2 text-[12px] leading-snug font-bold text-brand';
 
-  if (order.fulfillmentType === 'PICKUP') {
+  if (stage.kind === 'pickup') {
     return <p className={strip}>Ready — the customer is collecting it.</p>;
   }
-  if (!rider) {
+  if (stage.kind === 'assigning') {
     return <p className={strip}>Ready — a rider is being assigned.</p>;
   }
+  if (stage.kind === 'finding') {
+    return <p className={strip}>Ready — finding a rider.</p>;
+  }
+  if (stage.kind === 'handed') {
+    return (
+      <p className={strip}>✓ Handed to {stage.rider?.name ?? 'the rider'}.</p>
+    );
+  }
+  const rider = stage.rider;
   return (
     <p className={strip}>
       <span className="min-w-0 truncate">
-        Ready — {rider.name} is collecting it.
+        {stage.arrived
+          ? `Rider has arrived — ${rider.name}.`
+          : `Ready — ${rider.name} is collecting it.`}
       </span>
       {rider.phone && (
         <a

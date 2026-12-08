@@ -161,5 +161,49 @@ describe('OrderCard', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText(/rider/i)).not.toBeInTheDocument();
     });
+
+    it('says Gokada is finding a rider', () => {
+      draw('READY', vi.fn(), {
+        checkout: {
+          id: 'ck1',
+          reference: 'REC-8B2FCE09CA37',
+          carrier: 'GOKADA',
+          carrierState: 'BOOKED',
+          rider: null,
+        },
+      });
+      expect(screen.getByText(/finding a rider/i)).toBeInTheDocument();
+    });
+
+    it('says when Gokada’s rider has arrived, and offers the hand-over', () => {
+      draw('READY', vi.fn(), {
+        awaitingHandover: true,
+        checkout: {
+          id: 'ck1',
+          reference: 'REC-8B2FCE09CA37',
+          carrier: 'GOKADA',
+          carrierState: 'AT_PICKUP',
+          rider: { ...musa, carrier: 'GOKADA' },
+          pickupCode: '4821',
+        },
+      });
+      expect(
+        screen.getByText(/rider has arrived — Musa Bello/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Hand to rider' }),
+      ).toHaveAttribute('href', '/orders/o1');
+    });
+
+    it('says it was handed over, and offers nothing more', () => {
+      draw('READY', vi.fn(), {
+        handedOverAt: '2026-08-09T12:30:00.000Z',
+        checkout: { id: 'ck1', reference: 'REC-8B2FCE09CA37', rider: musa },
+      });
+      expect(screen.getByText(/handed to Musa Bello/i)).toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'Hand to rider' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

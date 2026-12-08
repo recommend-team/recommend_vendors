@@ -4,6 +4,7 @@ import { useMarkReady, useOrders } from '../hooks/useOrders';
 import { formatNaira, formatOrderTime, orderLabel } from '../lib/format';
 import { CollectionCheck } from '../components/orders/CollectionCheck';
 import { OrderLines } from '../components/orders/OrderLines';
+import { RiderPanel } from '../components/orders/RiderPanel';
 import type { VendorOrder } from '../lib/contract';
 import { SUPPORT_PHONE_HREF } from '../lib/support';
 
@@ -130,26 +131,13 @@ export function OrderDetail() {
           <CollectionCheck orderId={order.id} />
         )}
 
-        {/* Who admin has sent to collect a delivery — so the vendor hands it to the right
-            person, and can call them if they're late. */}
-        {order.fulfillmentType === 'DELIVERY' && order.checkout?.rider && (
-          <section className="rounded-2xl bg-surface p-4 shadow-sm">
-            <h2 className="text-[11px] font-extrabold tracking-widest text-ink-faint uppercase">
-              Rider
-            </h2>
-            <p className="mt-2 text-[15px] font-bold text-ink">
-              {order.checkout.rider.name}
-            </p>
-            {order.checkout.rider.phone && (
-              <a
-                href={`tel:${order.checkout.rider.phone}`}
-                className="mt-0.5 inline-block text-[14px] font-bold text-accent"
-              >
-                {order.checkout.rider.phone}
-              </a>
-            )}
-          </section>
-        )}
+        {/* Who is coming to collect a delivery — so the vendor hands it to the right
+            person, can call them if they're late, and confirms the hand-over. Shown
+            once the food is being made, not on a finished order. */}
+        {order.fulfillmentType === 'DELIVERY' &&
+          (order.status === 'PAID' ||
+            order.status === 'READY' ||
+            order.status === 'DISPATCHED') && <RiderPanel order={order} />}
 
         <section className="rounded-2xl bg-surface p-4 shadow-sm">
           <h2 className="text-[11px] font-extrabold tracking-widest text-ink-faint uppercase">
