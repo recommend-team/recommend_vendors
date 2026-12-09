@@ -80,6 +80,32 @@ export function OrderDetail() {
       </header>
 
       <div className="space-y-3 px-4 pb-4">
+        {order.status === 'CANCELLED' && (
+          <p
+            role="status"
+            className="rounded-2xl bg-amber px-4 py-3 text-[14px] leading-snug font-bold text-ink"
+          >
+            {order.cancelledBy === 'BUYER'
+              ? 'Cancelled by the buyer'
+              : order.cancelledBy === 'RECOMMEND'
+                ? 'Cancelled by Recommend'
+                : 'Cancelled'}
+            {' — '}
+            <span className="font-normal">
+              don&apos;t prepare it. You aren&apos;t paid for a cancelled order.
+            </span>
+          </p>
+        )}
+        {order.status === 'REFUNDED' && (
+          <p
+            role="status"
+            className="rounded-2xl bg-black/5 px-4 py-3 text-[14px] leading-snug text-ink"
+          >
+            <span className="font-bold">Refunded to the buyer.</span> If it had
+            already paid you, that amount has come back out of your wallet.
+          </p>
+        )}
+
         <section className="rounded-2xl bg-surface p-4 shadow-sm">
           <h2 className="text-[11px] font-extrabold tracking-widest text-ink-faint uppercase">
             Items

@@ -49,7 +49,9 @@ export function Notifications() {
         )}
 
         {isLoading && (
-          <p className="py-10 text-center text-[13px] text-ink-soft">Loading…</p>
+          <p className="py-10 text-center text-[13px] text-ink-soft">
+            Loading…
+          </p>
         )}
 
         {isError && (
@@ -97,8 +99,9 @@ function SoundToggle() {
           Alert sound
         </span>
         <span className="mt-0.5 block text-[12px] leading-snug text-ink-soft">
-          For new orders and withdrawals, while the app is open on this device. When it isn&apos;t,
-          your phone&apos;s own notification sound plays instead.
+          For new orders and withdrawals, while the app is open on this device.
+          When it isn&apos;t, your phone&apos;s own notification sound plays
+          instead.
         </span>
       </span>
 
@@ -136,6 +139,7 @@ const TONE: Record<NotificationType, string> = {
   WITHDRAWAL_FAILED: 'bg-accent',
   STORE_UPDATED_BY_ADMIN: 'bg-amber',
   COMMISSION_RATE_RAISED: 'bg-amber',
+  ORDER_REFUNDED: 'bg-ink-faint',
 };
 
 function Row({ notification }: { notification: VendorNotification }) {

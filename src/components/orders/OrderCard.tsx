@@ -61,6 +61,14 @@ export function OrderCard({
 
       {order.status === 'READY' && <ReadyStrip order={order} />}
 
+      {order.status === 'CANCELLED' && order.cancelledBy && (
+        <p className="mx-4 mt-3 rounded-xl bg-black/5 px-3 py-2 text-[13px] font-bold text-ink-soft">
+          {order.cancelledBy === 'BUYER'
+            ? 'Cancelled by the buyer'
+            : 'Cancelled by Recommend'}
+        </p>
+      )}
+
       <div className="mt-3 flex items-baseline justify-between border-t border-hairline px-4 pt-3">
         <span className="text-[12px] text-ink-faint">
           Total amount

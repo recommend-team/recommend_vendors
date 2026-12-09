@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
-import { useWallet, useWalletEntries, useWithdrawals } from '../hooks/useWallet';
+import {
+  useWallet,
+  useWalletEntries,
+  useWithdrawals,
+} from '../hooks/useWallet';
 import { formatNaira } from '../lib/format';
 import { useSuspended } from '../hooks/useSuspended';
 import type { WalletEntry, Withdrawal } from '../lib/contract';
@@ -22,6 +26,8 @@ export function Wallet() {
   const withdrawals = useWithdrawals();
 
   const balance = wallet.data?.balance ?? 0;
+  // Below zero after a refunded order: the next earnings make it up.
+  const owing = balance < 0;
   const inFlight = (withdrawals.data ?? []).filter(
     (w) => w.status === 'PROCESSING' || w.status === 'REQUESTED',
   );
@@ -46,10 +52,16 @@ export function Wallet() {
             Available to withdraw
           </p>
           <p className="mt-1 text-4xl font-extrabold">
-            {wallet.isLoading ? '—' : formatNaira(balance)}
+            {wallet.isLoading
+              ? '—'
+              : owing
+                ? `−${formatNaira(-balance)}`
+                : formatNaira(balance)}
           </p>
           <p className="mt-3 text-[12px] leading-snug text-white/70">
-            Money lands here when a customer confirms they received their order.
+            {owing
+              ? 'A refunded order took your balance below zero. This is taken from your next earnings. You can withdraw again once it is back above zero.'
+              : 'Money lands here when a customer confirms they received their order.'}
           </p>
         </div>
 
@@ -64,7 +76,11 @@ export function Wallet() {
         ) : (
           <Link to="/withdraw" className="block">
             <Button disabled={balance <= 0}>
-              {balance > 0 ? 'Withdraw' : 'Nothing to withdraw yet'}
+              {balance > 0
+                ? 'Withdraw'
+                : owing
+                  ? 'Nothing to withdraw until it is above zero'
+                  : 'Nothing to withdraw yet'}
             </Button>
           </Link>
         )}
@@ -131,6 +147,7 @@ const ENTRY_LABEL: Record<WalletEntry['type'], string> = {
   WITHDRAWAL: 'Withdrawn',
   WITHDRAWAL_REVERSED: 'Withdrawal returned',
   ADJUSTMENT: 'Adjustment',
+  REFUND: 'Order refunded',
 };
 
 function EntryRow({ entry }: { entry: WalletEntry }) {

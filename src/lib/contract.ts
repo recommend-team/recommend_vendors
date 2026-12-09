@@ -136,6 +136,11 @@ export interface VendorOrder {
   awaitingHandover?: boolean;
   /** When this vendor handed it over. Absent on older servers. */
   handedOverAt?: string | null;
+  /**
+   * Who called a cancelled order off: the buyer, or Recommend. Null unless cancelled;
+   * absent on older servers.
+   */
+  cancelledBy?: 'BUYER' | 'RECOMMEND' | null;
 }
 
 export type DeliveryCarrier = 'OWN' | 'GOKADA';
@@ -452,7 +457,9 @@ export type NotificationType =
   /** Recommend changed the store, products or documents for the vendor. */
   | 'STORE_UPDATED_BY_ADMIN'
   /** What Recommend keeps of their sales went up, from their next order. */
-  | 'COMMISSION_RATE_RAISED';
+  | 'COMMISSION_RATE_RAISED'
+  /** An order was refunded to the buyer; what it earned them was taken back. */
+  | 'ORDER_REFUNDED';
 
 /**
  * One thing that happened.
@@ -493,7 +500,9 @@ export type WalletEntryType =
   | 'COMMISSION'
   | 'WITHDRAWAL'
   | 'WITHDRAWAL_REVERSED'
-  | 'ADJUSTMENT';
+  | 'ADJUSTMENT'
+  /** Taken back for a delivered order later refunded to the buyer. */
+  | 'REFUND';
 
 /** One movement. A sale is two of these: what was sold, and the commission on it. */
 export interface WalletEntry {

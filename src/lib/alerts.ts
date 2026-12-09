@@ -16,6 +16,8 @@ import type { NotificationType, VendorNotification } from './contract';
  */
 export const ALERTING_TYPES: ReadonlySet<string> = new Set<NotificationType>([
   'NEW_ORDER',
+  // The buyer called it off: the vendor may be cooking it right now.
+  'ORDER_CANCELLED',
   'WITHDRAWAL_SETTLED',
   'WITHDRAWAL_FAILED',
 ]);
@@ -112,6 +114,7 @@ export function destinationFor(
     case 'ORDER_CANCELLED':
       return typeof orderId === 'string' ? `/orders/${orderId}` : '/orders';
     case 'WALLET_CREDITED':
+    case 'ORDER_REFUNDED':
     case 'WITHDRAWAL_SETTLED':
     case 'WITHDRAWAL_FAILED':
       return '/wallet';
